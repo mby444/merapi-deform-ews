@@ -53,6 +53,7 @@ class PredictResponse(BaseModel):
     probabilities: Probabilities | None
     predictedClass: DeformationClass | None
     thresholdUsed: float
+    featureVersion: str
 
 
 class Observation(BaseModel):

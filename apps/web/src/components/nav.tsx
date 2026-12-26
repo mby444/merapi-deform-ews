@@ -8,6 +8,7 @@ const LINKS = [
   ["/alerts", "Peringatan"],
   ["/ingestion", "Unggah data"],
   ["/models", "Model"],
+  ["/audit", "Audit"],
 ] as const;
 
 export function Nav() {

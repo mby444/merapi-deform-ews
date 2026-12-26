@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SECTOR_CODES, SECTOR_INFO, type SectorCode } from "@/lib/domain";
+import { SECTOR_CODES, SECTOR_INFO } from "@/lib/domain";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import type { ReplayMethod, ReplayResult } from "@/lib/replay";
 import { useActor } from "./actor";

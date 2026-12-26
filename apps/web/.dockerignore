@@ -3,3 +3,4 @@ node_modules/
 tests/
 .env
 vitest.config.ts
+eslint.config.mjs

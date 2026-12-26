@@ -26,6 +26,20 @@ class ReplayEngine:
         self.registry = registry
         self.eval = importlib.import_module("edm_eval")
         self._cache: dict[tuple[str, str], tuple] = {}
+        self._tables: dict[str, pd.DataFrame] = {}
+
+    def _features(self, sector: str) -> pd.DataFrame:
+        if sector not in self._tables:
+            path = self.registry.bundle.directory / "data" / f"dataset_{sector}.csv"
+            daily = pd.read_csv(path, parse_dates=["TANGGAL"])
+            self._tables[sector] = self.registry.edm.build_sector_features(daily)
+        return self._tables[sector]
+
+    def warm_up(self) -> None:
+        """NFR-01: artefak tidak berubah, jadi masukan replay dihitung sekali saat layanan mulai."""
+        for sector in self.registry.predictors:
+            for regime in REGIME_LABELS:
+                self._inputs(sector, regime)
 
     def _inputs(self, sector: str, regime: str):
         """(tanggal target, label, laju hari data, probabilitas) satu sektor & rezim."""
@@ -34,8 +48,7 @@ class ReplayEngine:
             root = self.registry.bundle.directory
             labels = pd.read_csv(root / "data" / "evaluation_labels.csv", parse_dates=["targetDate"])
             rows = labels[(labels["sector"] == sector) & (labels["regime"] == regime)]
-            daily = pd.read_csv(root / "data" / f"dataset_{sector}.csv", parse_dates=["TANGGAL"])
-            features = self.registry.edm.build_sector_features(daily).loc[rows["targetDate"] - ONE_DAY]
+            features = self._features(sector).loc[rows["targetDate"] - ONE_DAY]
             proba = self.registry.predictors[sector].predict_proba(features, regime)
             self._cache[key] = (
                 rows["targetDate"].reset_index(drop=True),

@@ -16,6 +16,7 @@ export interface MlPrediction {
   probabilities: { pInflation: number; pNormal: number; pDeflation: number } | null;
   predictedClass: "INFLATION" | "NORMAL" | "DEFLATION" | null;
   thresholdUsed: number;
+  featureVersion: string;
 }
 
 export async function mlRequest<T>(path: string, body?: unknown, timeoutMs = 30_000): Promise<T> {

@@ -6,6 +6,7 @@ from app.contracts import PredictRequest, PredictResponse, ReplayRequest, Series
 from app.predictor import PredictorRegistry, regime_for
 
 router = APIRouter(prefix="/api/v1")
+KEPT_KEY = {"CRISIS_2007_2009": "kept_features_val", "REFIT_2007_2010": "kept_features"}
 
 
 def get_registry(request: Request) -> PredictorRegistry:
@@ -35,7 +36,8 @@ def health(request: Request) -> dict:
 
 @router.get("/models/registry")
 def models_registry(request: Request) -> list[dict]:
-    manifest = get_registry(request).bundle.manifest
+    registry = get_registry(request)
+    manifest = registry.bundle.manifest
     return [
         {
             "sectorCode": sector,
@@ -44,6 +46,8 @@ def models_registry(request: Request) -> list[dict]:
             "hyperparameters": model["hyperparameters"],
             "candidateFeatures": model["candidateFeatures"],
             "keptFeatures": model["keptFeatures"][regime],
+            "featureVersion": manifest["featureVersion"],
+            "keptFeatureNames": list(registry.predictors[sector].package[KEPT_KEY[regime]]),
             **metrics,
         }
         for sector, model in sorted(manifest["models"].items())

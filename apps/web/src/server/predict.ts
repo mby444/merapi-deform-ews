@@ -89,6 +89,7 @@ export async function runPrediction(db: PrismaClient, sector: SectorCode, origin
         mlTriggered: trigger.mlTriggered,
         activeReflectorCount: assessment.activeReflectorCount,
         clippedSlopeCount: assessment.clippedSlopeCount,
+        featureVersion: assessment.featureVersion,
       };
       const prediction = await tx.deformationPrediction.upsert({
         where: { sectorId_targetDate_thresholdUsed_isSimulation: key },

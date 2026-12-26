@@ -134,6 +134,7 @@ class PredictorRegistry:
             "probabilities": probabilities,
             "predictedClass": predicted,
             "thresholdUsed": threshold,
+            "featureVersion": self.bundle.manifest["featureVersion"],
         }
 
     def series(self, sector: str, start: date, end: date, history: dict[str, dict[date, float]]) -> list[dict]:

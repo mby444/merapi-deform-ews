@@ -2,6 +2,10 @@ import { z } from "zod";
 import { ALERT_SEVERITIES, ALERT_STATUSES } from "./alerts";
 import { isIsoDate, SECTOR_CODES } from "./domain";
 
+export const AUDIT_ACTIONS = [
+  "DATASET_VALIDATED", "DATASET_INGESTED", "PREDICTION_EXECUTED", "ALERT_REVIEWED", "BACKTEST_REPLAYED", "REPORT_EXPORTED",
+] as const;
+
 export const isoDate = z.string().refine(isIsoDate, "Tanggal wajib berformat YYYY-MM-DD dan sah.");
 
 export const predictSchema = z.object({
@@ -26,6 +30,17 @@ export const alertsQuerySchema = z.object({
   severity: z.enum(ALERT_SEVERITIES).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const auditQuerySchema = z.object({
+  action: z.enum(AUDIT_ACTIONS).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const exportSchema = z.object({
+  type: z.enum(["predictions", "evaluations", "alerts"]),
+  format: z.enum(["csv", "json"]).default("csv"),
 });
 
 export type ReviewInput = z.infer<typeof reviewSchema>;

@@ -13,6 +13,7 @@ async def lifespan(app: FastAPI):
     # Gagal keras bila artefak tidak sah: tidak ada mode tiruan.
     app.state.registry = PredictorRegistry(load_bundle(artifact_dir()))
     app.state.replay = ReplayEngine(app.state.registry)
+    app.state.replay.warm_up()
     yield
 
 

@@ -14,6 +14,8 @@ const NO_PROBABILITY: Record<string, string> = {
   NO_DATA: "Tidak dihitung",
 };
 
+const REGIME_SHORT = { CRISIS_2007_2009: "Latih 2007–2009", REFIT_2007_2010: "Latih 2007–2010" } as const;
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -77,6 +79,10 @@ export default async function DashboardPage({
                   <dd className="text-right tabular-nums">
                     {probabilities ? formatPercent(probabilities.pInflation) : NO_PROBABILITY[assessment.mlStatus]}
                   </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">Rezim model</dt>
+                  <dd>{assessment.regime ? REGIME_SHORT[assessment.regime] : "–"}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Reflektor aktif</dt>

@@ -138,6 +138,7 @@ model DeformationPrediction {
   mlTriggered          Boolean  @map("ml_triggered")
   activeReflectorCount Int      @map("active_reflector_count")
   clippedSlopeCount    Int      @default(0) @map("clipped_slope_count")
+  featureVersion       String   @default("edm-measured-v1") @map("feature_version") @db.VarChar(32)
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
 

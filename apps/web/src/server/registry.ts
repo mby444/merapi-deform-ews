@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { SECTOR_CODES, toIso } from "@/lib/domain";
+import { wilsonInterval } from "@/lib/stats";
 
 /** FR-07: satu baris per sektor dan rezim; sektor tanpa model tetap disebut. */
 export async function modelRegistry(db: PrismaClient) {
@@ -23,6 +24,8 @@ export async function modelRegistry(db: PrismaClient) {
         supportC0: b.supportC0,
         macroF1: b.macroF1,
         recallC0: b.recallC0,
+        recallInterval: wilsonInterval(b.recallC0, b.supportC0),
+        isEvaluable: b.isEvaluable,
         precisionC0: b.precisionC0,
         brierScore: b.brierScore,
         falseAlarmsPerYear: b.falseAlarmsPerYear,
