@@ -9,7 +9,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     fileParallelism: false,
     globalSetup: ["tests/global-setup.ts"],
-    env: { DATABASE_URL: testDatabaseUrl(), ML_API_URL: "http://localhost:8000" },
+    env: { DATABASE_URL: testDatabaseUrl(), ML_API_URL: "http://127.0.0.1:8000" },
     testTimeout: 60_000,
     hookTimeout: 120_000,
   },
