@@ -1,6 +1,6 @@
 # MerapiDeform EWS — aplikasi web
 
-Repositori **privat**. Data BPPTKG tidak boleh di-commit: `artifacts/`, `.env`, `*.csv`, dan `*.pkl` diabaikan Git.
+Repositori **public**. Data BPPTKG tidak boleh di-commit: `artifacts/`, `.env`, `*.csv`, dan `*.pkl` diabaikan Git.
 
 ## Menjalankan
 
