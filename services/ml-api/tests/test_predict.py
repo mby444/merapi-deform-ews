@@ -116,3 +116,42 @@ def test_differences_from_the_evaluation_matrices_never_change_an_alert(client):
     manifest = client.app.state.registry.bundle.manifest
     assert manifest["evaluationDifferences"]["alertFlips"] == 0
     assert manifest["evaluationDifferences"]["maxAbs"] < 0.01
+
+
+def test_series_equals_single_day_predictions(client):
+    start = date(2011, 3, 1)
+    history = {
+        reflector: {start + timedelta(days=i): 4000 - i * step / 1000 + (i % 3) / 10000 for i in range(0, 30, 2)}
+        for reflector, step in (("RS1", 3.0), ("RS2", 1.0))
+    }
+    body = {
+        "fromDate": "2011-03-10",
+        "toDate": "2011-03-20",
+        "reflectors": [
+            {"reflectorCode": code, "observations": [{"date": str(d), "distanceM": v} for d, v in values.items()]}
+            for code, values in history.items()
+        ],
+    }
+    points = client.post("/api/v1/predict/series/SEL", json=body).json()
+    assert len(points) == 11
+
+    for point in points:
+        origin = date.fromisoformat(point["originDate"])
+        window = [origin - timedelta(days=offset) for offset in range(6, -1, -1)]
+        single = client.post("/api/v1/predict/sector/SEL", json={
+            "originDate": point["originDate"],
+            "reflectors": [
+                {"reflectorCode": code, "distancesM": [values.get(day) for day in window]}
+                for code, values in history.items()
+            ],
+        }).json()
+        assert point["currentSlope"] == single["currentSlope"]
+        assert point["activeReflectorCount"] == single["activeReflectorCount"]
+        expected = single["probabilities"]["pInflation"] if single["probabilities"] else None
+        assert point["pInflation"] == expected
+
+
+def test_series_rejects_bad_ranges(client):
+    body = {"fromDate": "2011-03-10", "toDate": "2011-03-01", "reflectors": [{"reflectorCode": "RS1", "observations": []}]}
+    assert client.post("/api/v1/predict/series/SEL", json=body).status_code == 422
+    assert client.post("/api/v1/predict/series/MRI", json={**body, "toDate": "2011-03-12"}).status_code == 422

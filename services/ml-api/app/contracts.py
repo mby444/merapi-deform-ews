@@ -1,4 +1,5 @@
 from datetime import date
+from datetime import date as Date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -52,3 +53,28 @@ class PredictResponse(BaseModel):
     probabilities: Probabilities | None
     predictedClass: DeformationClass | None
     thresholdUsed: float
+
+
+class Observation(BaseModel):
+    date: Date
+    distanceM: float = Field(gt=0, allow_inf_nan=False)
+
+
+class ReflectorHistory(BaseModel):
+    reflectorCode: str = Field(min_length=3, max_length=6)
+    observations: list[Observation] = Field(max_length=4000)
+
+
+class SeriesRequest(BaseModel):
+    fromDate: date
+    toDate: date
+    reflectors: list[ReflectorHistory] = Field(min_length=1)
+
+
+class SeriesPoint(BaseModel):
+    originDate: date
+    targetDate: date
+    currentSlope: float | None
+    activeReflectorCount: int
+    regime: Regime | None
+    pInflation: float | None

@@ -2,7 +2,7 @@ import math
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.contracts import PredictRequest, PredictResponse
+from app.contracts import PredictRequest, PredictResponse, SeriesPoint, SeriesRequest
 from app.predictor import PredictorRegistry, regime_for
 
 router = APIRouter(prefix="/api/v1")
@@ -72,3 +72,24 @@ def predict_sector(sector_code: str, payload: PredictRequest, request: Request) 
             raise HTTPException(422, f"Rezim {payload.regime} tidak sah untuk tanggal data {payload.originDate} (BR-03).")
 
     return registry.predict(sector, payload.originDate, windows, payload.threshold)
+
+
+MAX_SERIES_DAYS = 3000
+
+
+@router.post("/predict/series/{sector_code}", response_model=list[SeriesPoint])
+def predict_series(sector_code: str, payload: SeriesRequest, request: Request) -> list[dict]:
+    registry = get_registry(request)
+    sector = require_sector(registry, sector_code)
+    if not 0 <= (payload.toDate - payload.fromDate).days < MAX_SERIES_DAYS:
+        raise HTTPException(422, f"Rentang tanggal harus 1 s.d. {MAX_SERIES_DAYS} hari.")
+
+    known = set(registry.reflectors(sector))
+    history: dict[str, dict] = {}
+    for item in payload.reflectors:
+        code = item.reflectorCode.upper()
+        if code not in known or code in history:
+            raise HTTPException(422, f"Reflektor '{item.reflectorCode}' tidak sah atau ganda untuk sektor {sector}.")
+        history[code] = {point.date: point.distanceM for point in item.observations}
+
+    return registry.series(sector, payload.fromDate, payload.toDate, history)

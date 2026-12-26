@@ -135,3 +135,39 @@ class PredictorRegistry:
             "predictedClass": predicted,
             "thresholdUsed": threshold,
         }
+
+    def series(self, sector: str, start: date, end: date, history: dict[str, dict[date, float]]) -> list[dict]:
+        """Satu titik per tanggal data dari start s.d. end; sama dengan memanggil predict per tanggal."""
+        first = start - timedelta(days=self.edm.WINDOW_DAYS - 1)
+        days = [first + timedelta(days=i) for i in range((end - first).days + 1)]
+        table = pd.DataFrame({"TANGGAL": pd.to_datetime(days)})
+        for reflector in self.reflectors(sector):
+            values = history.get(reflector, {})
+            table[f"{reflector}_JARAK"] = np.array([values.get(day, np.nan) for day in days], dtype=np.float64)
+
+        features = self.edm.build_sector_features(table).iloc[self.edm.WINDOW_DAYS - 1:]
+        origins = days[self.edm.WINDOW_DAYS - 1:]
+        active = features["N_ACTIVE_REFLECTORS"].to_numpy()
+        slopes = features["SECTOR_MEAN_SLOPE"].to_numpy()
+        regimes = [regime_for(origin + timedelta(days=1)) for origin in origins]
+        p_inflation: list[float | None] = [None] * len(origins)
+
+        predictor = self.predictors.get(sector)
+        if predictor is not None:
+            for regime in COMPONENT_BY_REGIME:
+                rows = [i for i, value in enumerate(regimes) if value == regime and active[i] > 0]
+                if rows:
+                    for i, proba in zip(rows, predictor.predict_proba(features.iloc[rows], regime)):
+                        p_inflation[i] = float(proba[0])
+
+        return [
+            {
+                "originDate": origin,
+                "targetDate": origin + timedelta(days=1),
+                "currentSlope": float(slopes[i]) if active[i] > 0 else None,
+                "activeReflectorCount": int(active[i]),
+                "regime": regimes[i] if p_inflation[i] is not None else None,
+                "pInflation": p_inflation[i],
+            }
+            for i, origin in enumerate(origins)
+        ]
