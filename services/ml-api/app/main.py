@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.artifacts import artifact_dir, load_bundle
 from app.predictor import PredictorRegistry
+from app.replay import ReplayEngine
 from app.routes import router
 
 
@@ -11,6 +12,7 @@ from app.routes import router
 async def lifespan(app: FastAPI):
     # Gagal keras bila artefak tidak sah: tidak ada mode tiruan.
     app.state.registry = PredictorRegistry(load_bundle(artifact_dir()))
+    app.state.replay = ReplayEngine(app.state.registry)
     yield
 
 

@@ -30,3 +30,8 @@ export const alertsQuerySchema = z.object({
 
 export type ReviewInput = z.infer<typeof reviewSchema>;
 export type AlertsQuery = z.infer<typeof alertsQuerySchema>;
+
+export const replaySchema = z.object({
+  threshold: z.number().min(0.1).max(0.9).default(0.3),
+  sectorCode: z.enum(SECTOR_CODES).optional(),
+});

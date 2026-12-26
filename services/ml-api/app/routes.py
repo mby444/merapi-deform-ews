@@ -2,7 +2,7 @@ import math
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.contracts import PredictRequest, PredictResponse, SeriesPoint, SeriesRequest
+from app.contracts import PredictRequest, PredictResponse, ReplayRequest, SeriesPoint, SeriesRequest
 from app.predictor import PredictorRegistry, regime_for
 
 router = APIRouter(prefix="/api/v1")
@@ -93,3 +93,14 @@ def predict_series(sector_code: str, payload: SeriesRequest, request: Request) -
         history[code] = {point.date: point.distanceM for point in item.observations}
 
     return registry.series(sector, payload.fromDate, payload.toDate, history)
+
+
+@router.post("/backtest/replay")
+def backtest_replay(payload: ReplayRequest, request: Request) -> dict:
+    registry = get_registry(request)
+    sector = None
+    if payload.sectorCode is not None:
+        sector = require_sector(registry, payload.sectorCode)
+        if sector not in registry.predictors:
+            raise HTTPException(422, f"Sektor {sector} belum memiliki model, tidak ada yang dapat diputar ulang.")
+    return request.app.state.replay.replay(payload.threshold, sector)

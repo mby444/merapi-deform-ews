@@ -78,3 +78,8 @@ class SeriesPoint(BaseModel):
     activeReflectorCount: int
     regime: Regime | None
     pInflation: float | None
+
+
+class ReplayRequest(BaseModel):
+    threshold: float = Field(default=0.30, ge=0.10, le=0.90)
+    sectorCode: str | None = Field(default=None, min_length=3, max_length=3)
