@@ -1,0 +1,64 @@
+# Semua port hanya terbuka di komputer ini (127.0.0.1): data BPPTKG terbatas dan belum ada login.
+name: merapideform
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ml-api:
+    build:
+      context: ./services/ml-api
+      target: runtime
+    ports:
+      - "127.0.0.1:${ML_API_PORT:-8000}:8000"
+    volumes:
+      - ./artifacts:/artifacts:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: ./apps/web
+      target: runner
+    environment:
+      ML_API_URL: http://ml-api:8000
+      ALERT_TRIGGER: ${ALERT_TRIGGER:-rule}
+      SLOPE_ALERT_MM_PER_DAY: ${SLOPE_ALERT_MM_PER_DAY:--2.0}
+      DEFAULT_ALERT_THRESHOLD: ${DEFAULT_ALERT_THRESHOLD:-0.30}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      ml-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  ml-api-test:
+    profiles: ["test"]
+    build:
+      context: ./services/ml-api
+      target: test
+    volumes:
+      - ./artifacts:/artifacts:ro
+
+volumes:
+  pgdata:

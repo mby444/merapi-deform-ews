@@ -1,0 +1,13 @@
+# Data BPPTKG bersifat terbatas: artefak, seed, dan rahasia tidak pernah di-commit
+artifacts/
+.env
+node_modules/
+.next/
+__pycache__/
+.pytest_cache/
+.venv/
+*.pkl
+*.csv
+next-env.d.ts
+*.tsbuildinfo
+coverage/

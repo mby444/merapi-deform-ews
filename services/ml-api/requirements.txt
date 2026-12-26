@@ -1,0 +1,11 @@
+# Versi pustaka numerik HARUS sama dengan pipeline (diperiksa terhadap manifest.json saat start)
+numpy==2.5.3
+pandas==3.0.6
+scipy==1.18.1
+scikit-learn==1.9.1
+xgboost-cpu==3.4.1
+joblib==1.6.0
+threadpoolctl==3.7.0
+fastapi==0.168.5
+uvicorn==0.58.0
+pydantic==2.14.4
