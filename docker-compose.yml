@@ -32,11 +32,27 @@ services:
       timeout: 5s
       retries: 12
 
+  # Sekali jalan: migrasi skema lalu seed dari artefak (aman diulang).
+  migrate:
+    build:
+      context: ./apps/web
+      target: builder
+    command: sh -c "npx prisma migrate deploy && npx tsx prisma/seed.ts"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ARTIFACT_DIR: /artifacts
+    volumes:
+      - ./artifacts:/artifacts:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     build:
       context: ./apps/web
       target: runner
     environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       ML_API_URL: http://ml-api:8000
       ALERT_TRIGGER: ${ALERT_TRIGGER:-rule}
       SLOPE_ALERT_MM_PER_DAY: ${SLOPE_ALERT_MM_PER_DAY:--2.0}
@@ -46,6 +62,8 @@ services:
     depends_on:
       ml-api:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s

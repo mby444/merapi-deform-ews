@@ -2,3 +2,4 @@ node_modules/
 .next/
 tests/
 .env
+vitest.config.ts

@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// 5 sektor EDM kontinu. MRI dikecualikan permanen (BR-01, dijaga CHECK constraint).
+model Sector {
+  id                String   @id @default(uuid())
+  code              String   @unique @db.VarChar(3)
+  name              String   @db.VarChar(64)
+  flankOrientation  String   @map("flank_orientation") @db.VarChar(64)
+  activeSpan        String   @map("active_span") @db.VarChar(32)
+  rawRecords        Int      @map("raw_records")
+  trainSamples      Int      @map("train_samples")
+  valSamples        Int      @map("val_samples")
+  testSamples       Int      @map("test_samples")
+  candidateFeatures Int      @map("candidate_features")
+  keptFeatures      Int      @map("kept_features")
+  prunedFeatures    Int      @map("pruned_features")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  reflectors   Reflector[]
+  modelBundles ModelBundle[]
+  predictions  DeformationPrediction[]
+  alertEvents  AlertEvent[]
+
+  @@map("sectors")
+}
+
+model Reflector {
+  id        String   @id @default(uuid())
+  sectorId  String   @map("sector_id")
+  code      String   @unique @db.VarChar(6)
+  label     String   @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  sector       Sector           @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  observations EdmObservation[]
+
+  @@index([sectorId, isActive])
+  @@map("reflectors")
+}
+
+model IngestionBatch {
+  id               String   @id @default(uuid())
+  batchName        String   @map("batch_name") @db.VarChar(255)
+  fileHashSha256   String   @map("file_hash_sha256") @db.VarChar(64)
+  totalRows        Int      @map("total_rows")
+  processedRows    Int      @default(0) @map("processed_rows")
+  rejectedMriCount Int      @default(0) @map("rejected_mri_count")
+  invalidCount     Int      @default(0) @map("invalid_count")
+  duplicateCount   Int      @default(0) @map("duplicate_count")
+  clippedCount     Int      @default(0) @map("clipped_count")
+  status           String   @default("COMPLETED") @db.VarChar(24)
+  uploadedAt       DateTime @default(now()) @map("uploaded_at")
+
+  observations EdmObservation[]
+
+  @@index([fileHashSha256])
+  @@index([uploadedAt])
+  @@map("ingestion_batches")
+}
+
+/// Hanya pengukuran asli: hari tanpa pengukuran tidak punya baris (tidak ada interpolasi).
+model EdmObservation {
+  id           String   @id @default(uuid())
+  reflectorId  String   @map("reflector_id")
+  batchId      String   @map("batch_id")
+  observedDate DateTime @map("observed_date") @db.Date
+  distanceM    Float    @map("distance_m")
+  rateMmDay    Float?   @map("rate_mm_day")
+  wasClipped   Boolean  @default(false) @map("was_clipped")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  reflector Reflector      @relation(fields: [reflectorId], references: [id], onDelete: Restrict)
+  batch     IngestionBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@unique([reflectorId, observedDate])
+  @@index([observedDate])
+  @@index([batchId])
+  @@map("edm_observations")
+}
+
+/// 8 paket model (4 sektor x 2 rezim). DEL tidak punya model.
+model ModelBundle {
+  id                 String   @id @default(uuid())
+  sectorId           String   @map("sector_id")
+  regime             String   @db.VarChar(24)
+  algorithm          String   @db.VarChar(16)
+  artifactPath       String   @map("artifact_path") @db.VarChar(255)
+  artifactChecksum   String   @map("artifact_checksum") @db.VarChar(64)
+  hyperparameters    Json
+  candidateFeatures  Int      @map("candidate_features")
+  keptFeatures       Int      @map("kept_features")
+  prunedFeatures     Int      @map("pruned_features")
+  supportC0          Int      @map("support_c0")
+  macroF1            Float?   @map("macro_f1")
+  recallC0           Float?   @map("recall_c0")
+  precisionC0        Float?   @map("precision_c0")
+  brierScore         Float?   @map("brier_score")
+  falseAlarmsPerYear Float?   @map("false_alarms_per_year")
+  defaultThreshold   Float    @default(0.30) @map("default_threshold")
+  isEvaluable        Boolean  @map("is_evaluable")
+  isActive           Boolean  @default(false) @map("is_active")
+  trainedUntil       DateTime @map("trained_until") @db.Date
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  sector      Sector                  @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  predictions DeformationPrediction[]
+
+  @@unique([sectorId, regime])
+  @@map("model_bundles")
+}
+
+/// Hasil penilaian satu tanggal data. Kolom model kosong bila tidak ada model yang sah.
+model DeformationPrediction {
+  id                   String   @id @default(uuid())
+  sectorId             String   @map("sector_id")
+  modelBundleId        String?  @map("model_bundle_id")
+  originDate           DateTime @map("origin_date") @db.Date
+  targetDate           DateTime @map("target_date") @db.Date
+  currentSlope         Float    @map("current_slope")
+  predictedClass       String?  @map("predicted_class") @db.VarChar(16)
+  pInflation           Float?   @map("p_inflation")
+  pNormal              Float?   @map("p_normal")
+  pDeflation           Float?   @map("p_deflation")
+  thresholdUsed        Decimal  @map("threshold_used") @db.Decimal(4, 2)
+  isSimulation         Boolean  @default(false) @map("is_simulation")
+  ruleTriggered        Boolean  @map("rule_triggered")
+  mlTriggered          Boolean  @map("ml_triggered")
+  activeReflectorCount Int      @map("active_reflector_count")
+  clippedSlopeCount    Int      @default(0) @map("clipped_slope_count")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  sector      Sector       @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  modelBundle ModelBundle? @relation(fields: [modelBundleId], references: [id], onDelete: Restrict)
+  alertEvent  AlertEvent?
+
+  @@unique([sectorId, targetDate, thresholdUsed, isSimulation])
+  @@index([sectorId, targetDate])
+  @@map("deformation_predictions")
+}
+
+/// Tiket peringatan operasional (hanya isSimulation=false).
+model AlertEvent {
+  id            String    @id @default(uuid())
+  sectorId      String    @map("sector_id")
+  predictionId  String    @unique @map("prediction_id")
+  status        String    @default("GENERATED") @db.VarChar(20)
+  severity      String    @db.VarChar(16)
+  triggerSource String    @map("trigger_source") @db.VarChar(8)
+  currentSlope  Float     @map("current_slope")
+  pInflation    Float?    @map("p_inflation")
+  thresholdUsed Decimal   @map("threshold_used") @db.Decimal(4, 2)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  reviewedAt    DateTime? @map("reviewed_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  sector         Sector                @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  prediction     DeformationPrediction @relation(fields: [predictionId], references: [id], onDelete: Restrict)
+  hitlReviewLogs HitlReviewLog[]
+
+  @@index([status, severity, createdAt])
+  @@index([sectorId, status])
+  @@map("alert_events")
+}
+
+model HitlReviewLog {
+  id           String   @id @default(uuid())
+  alertEventId String   @map("alert_event_id")
+  fromStatus   String   @map("from_status") @db.VarChar(20)
+  toStatus     String   @map("to_status") @db.VarChar(20)
+  reviewerName String   @map("reviewer_name") @db.VarChar(120)
+  reviewerRole String   @map("reviewer_role") @db.VarChar(80)
+  rationale    String   @db.Text
+  reviewedAt   DateTime @default(now()) @map("reviewed_at")
+
+  alertEvent AlertEvent @relation(fields: [alertEventId], references: [id], onDelete: Restrict)
+
+  @@index([alertEventId, reviewedAt])
+  @@map("hitl_review_logs")
+}
+
+/// Append-only (BR-06): trigger database menolak UPDATE dan DELETE.
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String   @db.VarChar(40)
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String   @map("entity_id") @db.VarChar(128)
+  actorName  String   @map("actor_name") @db.VarChar(120)
+  actorRole  String   @map("actor_role") @db.VarChar(80)
+  payload    Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([action, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
